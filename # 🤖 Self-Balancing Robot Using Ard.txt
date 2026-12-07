@@ -1,0 +1,132 @@
+# 🤖 Self-Balancing Robot Using Arduino Nano and MPU6050
+
+A two-wheeled self-balancing robot developed using Arduino Nano, MPU6050 motion sensor, and PID-based feedback control. The project demonstrates the practical implementation of embedded systems, sensor interfacing, motor control, and real-time control systems.
+
+## 📌 Project Overview
+
+The Self-Balancing Robot is a two-wheeled robotic system designed to maintain an upright position without external support.
+
+It works on the principle of an inverted pendulum. The MPU6050 continuously measures the robot's tilt angle, while the Arduino Nano processes the sensor data and calculates the required motor response using a PID control algorithm.
+
+The DC motors automatically adjust their direction and speed to bring the robot back towards its upright position.
+
+## 🎯 Project Objectives
+
+- Design and develop a two-wheeled self-balancing robot.
+- Interface the MPU6050 sensor with Arduino Nano.
+- Implement PID-based feedback control.
+- Control DC gear motors using an L293D motor driver.
+- Understand real-time sensor data processing and motor response.
+
+## 🛠️ Hardware Components
+
+| Component | Purpose |
+|---|---|
+| Arduino Nano | Main microcontroller |
+| MPU6050 | Accelerometer and gyroscope |
+| L293D Motor Driver | DC motor control |
+| DC Gear Motors | Robot movement |
+| Lithium-ion Battery | Power supply |
+| Buck Converter | Voltage regulation |
+| Robot Chassis | Mechanical structure |
+| Connecting Wires | Circuit connections |
+
+## ⚙️ Working Principle
+
+The robot operates using a continuous feedback control system.
+
+1. **Motion Sensing:** The MPU6050 measures acceleration and angular velocity.
+2. **Angle Estimation:** Sensor data is processed to estimate the robot's tilt angle.
+3. **PID Control:** The Arduino Nano calculates the control response based on the difference between the measured angle and the target upright position.
+4. **Motor Control:** The L293D motor driver controls the DC motors according to the PID output.
+5. **Feedback Correction:** The process continuously repeats to maintain balance.
+
+## 🔌 Hardware Connections
+
+### MPU6050 to Arduino Nano
+
+| MPU6050 | Arduino Nano |
+|---|---|
+| VCC | 5V (module-compatible supply) |
+| GND | GND |
+| SDA | A4 |
+| SCL | A5 |
+
+### L293D Motor Driver to Arduino Nano
+
+| L293D Pin | Arduino Nano |
+|---|---|
+| ENA (Pin 1) | D11 |
+| IN1 (Pin 2) | D4 |
+| IN2 (Pin 7) | D5 |
+| ENB (Pin 9) | D12 |
+| IN3 (Pin 10) | D7 |
+| IN4 (Pin 15) | D6 |
+
+**Note:** Verify the motor-driver pin assignments against the actual sketch before wiring. Use a suitable regulated supply for the logic and motor circuits, with a common ground.
+
+## 💻 Software Requirements
+
+- Arduino IDE
+- Arduino Nano
+- Arduino C/C++ programming
+
+### Required Libraries
+
+- Wire.h
+- PID_v1.h
+- I2Cdev.h
+- MPU6050_6Axis_MotionApps20.h
+
+## 🚀 Getting Started
+
+1. Clone or download this repository.
+2. Install the required libraries in Arduino IDE.
+3. Connect the MPU6050 and motor driver according to the wiring details.
+4. Open the Arduino source code.
+5. Select the correct Arduino Nano board and COM port.
+6. Upload the code to the Arduino Nano.
+7. Calibrate the sensor and verify the upright reference angle.
+8. Test the robot on a flat surface with appropriate precautions.
+
+## 🧠 Concepts Demonstrated
+
+- Embedded Systems
+- Inverted Pendulum
+- PID Control Algorithm
+- Sensor Calibration
+- I2C Communication
+- Accelerometer and Gyroscope Interfacing
+- DC Motor Control
+- Real-Time Feedback Systems
+- Hardware and Software Integration
+
+## 📷 Project Demonstration
+
+Add project photographs and a working demonstration video here.
+
+| Project View | Description |
+|---|---|
+| Front View | Completed robot structure |
+| Hardware View | Electronic components and connections |
+| Working Demo | Self-balancing operation |
+
+## 🔮 Future Improvements
+
+- Bluetooth-based wireless control.
+- Ultrasonic obstacle detection.
+- Improved motor synchronization.
+- Enhanced sensor filtering and PID tuning.
+- Wireless monitoring and control.
+
+## 👨‍💻 Author
+
+**Adhil Ahammed**
+
+MSc Electronics Student | Electronics & Embedded Systems Enthusiast
+
+Interested in Embedded Systems, Robotics, and Electronics Engineering.
+
+---
+
+⭐ If you find this project interesting, consider giving this repository a star!

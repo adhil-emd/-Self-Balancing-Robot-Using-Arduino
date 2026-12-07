@@ -1,0 +1,300 @@
+
+#include <Wire.h>
+#include <PID_v1.h>
+#include "I2Cdev.h"
+#include "MPU6050_6Axis_MotionApps20.h"
+
+// =================================
+// L293D MOTOR CONNECTIONS
+// =================================
+
+#define ENA 11
+#define IN1 4
+#define IN2 5
+
+#define ENB 10
+#define IN3 7
+#define IN4 6
+
+#define MIN_ABS_SPEED 30
+
+// =================================
+// MPU6050
+// =================================
+
+MPU6050 mpu;
+
+bool dmpReady = false;
+volatile bool mpuInterrupt = false;
+
+uint8_t devStatus;
+uint16_t packetSize;
+uint16_t fifoCount;
+
+uint8_t fifoBuffer[64];
+
+Quaternion q;
+VectorFloat gravity;
+float ypr[3];
+
+// =================================
+// PID SETTINGS - REFERENCE VALUES
+// =================================
+
+double setpoint = 181.0;
+double input = 181.0;
+double output = 0;
+
+double Kp = 60.0;
+double Ki = 270.0;
+double Kd = 2.2;
+
+PID pid(&input, &output, &setpoint,
+        Kp, Ki, Kd, DIRECT);
+
+// =================================
+// MOTOR SPEED FACTORS
+// =================================
+
+double motorSpeedFactorLeft = 0.9;
+double motorSpeedFactorRight = 0.9;
+
+// =================================
+// MOTOR CONTROL
+// =================================
+
+void stopMotors() {
+  analogWrite(ENA, 0);
+  analogWrite(ENB, 0);
+
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, LOW);
+}
+
+void setLeftMotor(int speed) {
+
+  speed = constrain(speed, -255, 255);
+
+  if (speed > 0) {
+    digitalWrite(IN1, HIGH);
+    digitalWrite(IN2, LOW);
+  }
+  else if (speed < 0) {
+    digitalWrite(IN1, LOW);
+    digitalWrite(IN2, HIGH);
+  }
+  else {
+    analogWrite(ENA, 0);
+    return;
+  }
+
+  analogWrite(ENA, abs(speed));
+}
+
+void setRightMotor(int speed) {
+
+  speed = constrain(speed, -255, 255);
+
+  if (speed > 0) {
+    digitalWrite(IN3, HIGH);
+    digitalWrite(IN4, LOW);
+  }
+  else if (speed < 0) {
+    digitalWrite(IN3, LOW);
+    digitalWrite(IN4, HIGH);
+  }
+  else {
+    analogWrite(ENB, 0);
+    return;
+  }
+
+  analogWrite(ENB, abs(speed));
+}
+
+void moveMotors(double command) {
+
+  int speed = constrain((int)command, -255, 255);
+
+  if (abs(speed) < MIN_ABS_SPEED) {
+    stopMotors();
+    return;
+  }
+
+  int leftSpeed =
+      speed * motorSpeedFactorLeft;
+
+  int rightSpeed =
+      speed * motorSpeedFactorRight;
+
+  setLeftMotor(leftSpeed);
+  setRightMotor(rightSpeed);
+}
+
+// =================================
+// MPU INTERRUPT
+// =================================
+
+void dmpDataReady() {
+  mpuInterrupt = true;
+}
+
+// =================================
+// SETUP
+// =================================
+
+void setup() {
+
+  Serial.begin(115200);
+
+  Wire.begin();
+  Wire.setClock(400000);
+
+  pinMode(ENA, OUTPUT);
+  pinMode(IN1, OUTPUT);
+  pinMode(IN2, OUTPUT);
+
+  pinMode(ENB, OUTPUT);
+  pinMode(IN3, OUTPUT);
+  pinMode(IN4, OUTPUT);
+
+  stopMotors();
+
+  Serial.println("Starting MPU6050 DMP...");
+
+  mpu.initialize();
+
+  devStatus = mpu.dmpInitialize();
+
+  // Reference calibration offsets
+  mpu.setXGyroOffset(0);
+  mpu.setYGyroOffset(0);
+  mpu.setZGyroOffset(0);
+  mpu.setZAccelOffset(0);
+
+  if (devStatus == 0) {
+
+    mpu.setDMPEnabled(true);
+
+    attachInterrupt(
+      digitalPinToInterrupt(2),
+      dmpDataReady,
+      RISING
+    );
+
+    packetSize = mpu.dmpGetFIFOPacketSize();
+
+    pid.SetMode(AUTOMATIC);
+    pid.SetSampleTime(10);
+    pid.SetOutputLimits(-255, 255);
+
+    dmpReady = true;
+
+    Serial.println("DMP Ready");
+    Serial.println("Motors remain stopped until first valid reading.");
+
+  }
+  else {
+
+    Serial.print("DMP Initialization failed: ");
+    Serial.println(devStatus);
+
+    stopMotors();
+
+    while (1);
+  }
+}
+
+// =================================
+// MAIN LOOP
+// =================================
+
+void loop() {
+
+  if (!dmpReady) {
+    stopMotors();
+    return;
+  }
+
+  fifoCount = mpu.getFIFOCount();
+
+  if ((mpu.getIntStatus() & 0x10) ||
+      fifoCount >= 1024) {
+
+    mpu.resetFIFO();
+
+    stopMotors();
+
+    Serial.println("FIFO Overflow");
+
+    return;
+  }
+
+  if (!mpuInterrupt && fifoCount < packetSize) {
+    return;
+  }
+
+  mpuInterrupt = false;
+
+  fifoCount = mpu.getFIFOCount();
+
+  if (fifoCount < packetSize) {
+    return;
+  }
+
+  // Read latest DMP packet
+  while (fifoCount >= packetSize) {
+
+    mpu.getFIFOBytes(fifoBuffer, packetSize);
+
+    fifoCount -= packetSize;
+  }
+
+  // Extract angle
+  mpu.dmpGetQuaternion(&q, fifoBuffer);
+  mpu.dmpGetGravity(&gravity, &q);
+  mpu.dmpGetYawPitchRoll(ypr, &q, &gravity);
+
+  input = ypr[1] * 180.0 / M_PI + 180.0;
+
+  // =================================
+  // SAFETY ANGLE LIMIT
+  // =================================
+
+  if (abs(input - setpoint) > 30) {
+
+    stopMotors();
+
+    Serial.print("Angle: ");
+    Serial.print(input);
+
+    Serial.println(" | ANGLE LIMIT - MOTORS STOPPED");
+
+    return;
+  }
+
+  // =================================
+  // PID CONTROL
+  // =================================
+
+  pid.Compute();
+
+  moveMotors(output);
+
+  // =================================
+  // SERIAL MONITOR
+  // =================================
+
+  Serial.print("Angle: ");
+  Serial.print(input);
+
+  Serial.print(" | Setpoint: ");
+  Serial.print(setpoint);
+
+  Serial.print(" | Error: ");
+  Serial.print(input - setpoint);
+
+  Serial.print(" | Output: ");
+  Serial.println(output);
+}
